@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.4.0 (2026-10-01)
+
+### Fixed
+
+- :link: **Markdown links with anchors or queries are now rewritten to `.html`** — `[x](page.md#section)` and `[x](dir/page.md?a=b#section)` previously stayed `.md` in rendered HTML mode, so clicking them opened the raw Markdown. They now become `page.html#section` / `dir/page.html?a=b#section`. A new helper `md_href_to_html()` replaces only the trailing `.md` extension of the path (so `my.md.notes.md` → `my.md.notes.html`), leaves external URLs, pure `#anchors` and non-`.md` links untouched, and is shared by page rendering, `sidebar.md` and `topbar.md` (logo link and regular links). Reference-style definitions (`[id]: page.md#x`) and `<a href="page.md#x">` in inline HTML are now converted too. `llms.txt` and raw Markdown keep their `.md#anchor` links.
+
 ## v1.3.0 (2026-04-15)
 
 ### Added

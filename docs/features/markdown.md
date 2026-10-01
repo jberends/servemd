@@ -141,6 +141,35 @@ Link to other pages: [Quick Setup Guide](../quick-setup.md)
 
 Link to sections: [Back to Code Blocks](#code-blocks)
 
+Link to a section on another page: [Quick Setup Guide, top](../quick-setup.md#quick-setup-guide)
+
+#### How `.md` links are rewritten
+
+In the rendered HTML view, links to Markdown files point at the rendered page. Only the file extension of the path
+is replaced; query string and `#fragment` are kept. Raw Markdown (`.md` URLs) and `llms.txt` are not rewritten.
+
+| You write | Rendered link |
+|-----------|---------------|
+| `page.md` | `page.html` |
+| `page.md#section` | `page.html#section` |
+| `dir/page.md?a=b#section` | `dir/page.html?a=b#section` |
+| `my.md.notes.md` | `my.md.notes.html` |
+| `https://example.com/foo.md#x`, `#section`, `page.html` | unchanged |
+
+Supported syntaxes: inline links, reference-style definitions, and `href` attributes in inline HTML anchors.
+Not supported: links with a title or with spaces/parentheses in the URL, autolinks, and other HTML attributes
+such as `src`. Code blocks are not skipped, so link syntax inside a fence is rewritten too.
+
+#### Heading anchors
+
+Headings get an `id` from Python-Markdown's `toc` extension. For anchors to match, remember:
+
+- Lower-cased; punctuation (including `.`, `(`, `)`, `;`, `—`) is removed; whitespace becomes `-`:
+  `1. De drie app-rollen` → `#1-de-drie-app-rollen`, `Verkort stappenplan (TL;DR)` → `#verkort-stappenplan-tldr`.
+- Accents are stripped (`Café` → `cafe`); characters without an ASCII equivalent (CJK, most emoji) disappear.
+- Duplicate headings get `_1`, `_2` suffixes (GitHub uses `-1`, `-2`).
+- Set an explicit id with `{#my-id}` on the heading line when you need a stable anchor.
+
 ### External Links
 
 Visit [GitHub](https://github.com) or [Python.org](https://python.org)

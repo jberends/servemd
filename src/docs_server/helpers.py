@@ -8,7 +8,7 @@ import os
 import re
 from pathlib import Path, PurePosixPath
 from typing import Any
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 
 from .config import settings
 
@@ -247,20 +247,73 @@ def _normalize_nav_link_to_root(link: str) -> str:
     return link
 
 
+def md_href_to_html(link: str) -> str:
+    """
+    Rewrite a relative link to a markdown file so it points at the rendered HTML page.
+
+    Only the file extension of the *path* part is replaced (the last ``.md``); query string
+    and fragment are preserved verbatim.
+
+    Examples:
+        page.md                -> page.html
+        page.md#sec            -> page.html#sec
+        dir/page.md?a=b#sec    -> dir/page.html?a=b#sec
+        my.md.notes.md         -> my.md.notes.html
+
+    Left unchanged: anything with a scheme or host (``https://x/y.md``, ``mailto:``, ``//cdn/x.md``),
+    pure anchors/queries (``#sec``), and links whose path does not end in ``.md``.
+    """
+    parts = urlsplit(link)
+    if parts.scheme or parts.netloc:
+        return link
+
+    # Split on the first '?' or '#' without re-serialising, so query/fragment stay byte-for-byte intact.
+    cut = next((i for i, ch in enumerate(link) if ch in "?#"), len(link))
+    path, suffix = link[:cut], link[cut:]
+    if not path.endswith(".md") or path.endswith("/.md") or path == ".md":
+        return link
+    return f"{path.removesuffix('.md')}.html{suffix}"
+
+
+# Inline links: [text](file.md), [text](file.md#sec), [text](dir/file.md?a=b#sec)
+_INLINE_MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+?\.md(?:[?#][^)\s]*)?)\)")
+# Reference definitions: [id]: file.md#sec  /  [id]: <file.md#sec>  (not footnotes: [^1]: ...)
+_REFERENCE_DEF_RE = re.compile(r"^( {0,3}\[(?!\^)[^\]]+\]:[ \t]*<?)([^\s>]+)", re.MULTILINE)
+# Inline HTML: <a href="file.md#sec"> (double or single quoted)
+_HTML_HREF_RE = re.compile(r"(\bhref\s*=\s*)([\"'])([^\"']*)\2", re.IGNORECASE)
+
+
 def convert_md_links_to_html(content: str) -> str:
     """
-    Convert markdown links from .md to .html for rendered HTML mode.
+    Convert links to markdown files from .md to .html for rendered HTML mode.
+
+    Supported:
+        - Inline links: ``[x](page.md)``, ``[x](page.md#sec)``, ``[x](dir/page.md?a=b#sec)``
+        - Reference definitions: ``[id]: page.md#sec`` (optionally ``<page.md#sec>``)
+        - Inline HTML anchors: ``<a href="page.md#sec">`` (single or double quotes)
+
+    Not supported (left unchanged):
+        - Inline links with a title (``[x](page.md "Title")``) or with spaces/parentheses in the URL
+        - Autolinks (``<page.md>``) and bare URLs
+        - Other HTML attributes (``src``, ``data-href``, ...)
+        - Code blocks are not special-cased: matching syntax inside fences is rewritten as well
+
+    External URLs, links without ``.md`` and pure anchors are never touched; see :func:`md_href_to_html`.
     """
-    # Pattern to match markdown links: [text](file.md)
-    pattern = r"\[([^\]]+)\]\(([^)]+\.md)\)"
 
-    def replace_link(match):
-        text = match.group(1)
-        link = match.group(2)
-        html_link = link.replace(".md", ".html")
-        return f"[{text}]({html_link})"
+    def replace_inline(match: re.Match[str]) -> str:
+        return f"[{match.group(1)}]({md_href_to_html(match.group(2))})"
 
-    return re.sub(pattern, replace_link, content)
+    def replace_reference(match: re.Match[str]) -> str:
+        return f"{match.group(1)}{md_href_to_html(match.group(2))}"
+
+    def replace_href(match: re.Match[str]) -> str:
+        quote_char = match.group(2)
+        return f"{match.group(1)}{quote_char}{md_href_to_html(match.group(3))}{quote_char}"
+
+    content = _INLINE_MD_LINK_RE.sub(replace_inline, content)
+    content = _REFERENCE_DEF_RE.sub(replace_reference, content)
+    return _HTML_HREF_RE.sub(replace_href, content)
 
 
 def parse_topbar_links() -> dict[str, list[dict[str, str]]]:
@@ -307,9 +360,7 @@ def parse_topbar_links() -> dict[str, list[dict[str, str]]]:
                         link_match = re.match(r"\[([^\]]+)\]\(([^)]+)\)", after_pipe)
                         if link_match:
                             title, link = link_match.groups()
-                            if link.endswith(".md"):
-                                link = link.replace(".md", ".html")
-                            link = _normalize_nav_link_to_root(link)
+                            link = _normalize_nav_link_to_root(md_href_to_html(link))
                             sections[current_section].append({"type": "logo_link", "title": title, "link": link})
                         else:
                             # Just text after pipe
@@ -337,9 +388,7 @@ def parse_topbar_links() -> dict[str, list[dict[str, str]]]:
                     link_match = re.match(r"\[([^\]]+)\]\(([^)]+)\)", item_text)
                     if link_match:
                         title, link = link_match.groups()
-                        if link.endswith(".md"):
-                            link = link.replace(".md", ".html")
-                        link = _normalize_nav_link_to_root(link)
+                        link = _normalize_nav_link_to_root(md_href_to_html(link))
                         sections[current_section].append({"type": "link", "title": title, "link": link})
                         logger.debug(f"Added link to {current_section}: {title} -> {link}")
 
@@ -386,8 +435,7 @@ def parse_sidebar_navigation() -> list[dict[str, Any]]:
                 match = re.match(r"\* \[([^\]]+)\]\(([^)]+)\)", line)
                 if match:
                     title, link = match.groups()
-                    html_link = link.replace(".md", ".html")
-                    html_link = _normalize_nav_link_to_root(html_link)
+                    html_link = _normalize_nav_link_to_root(md_href_to_html(link))
                     current_section = {
                         "title": title,
                         "link": html_link,
@@ -402,8 +450,7 @@ def parse_sidebar_navigation() -> list[dict[str, Any]]:
                 match = re.match(r"  \* \[([^\]]+)\]\(([^)]+)\)", line)
                 if match:
                     title, link = match.groups()
-                    html_link = link.replace(".md", ".html")
-                    html_link = _normalize_nav_link_to_root(html_link)
+                    html_link = _normalize_nav_link_to_root(md_href_to_html(link))
                     current_section["children"].append({"title": title, "link": html_link})
                     logger.debug(f"Added child to {current_section['title']}: {title}")
 
