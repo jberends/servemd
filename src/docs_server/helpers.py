@@ -451,8 +451,16 @@ def parse_sidebar_navigation() -> list[dict[str, Any]]:
                 if match:
                     title, link = match.groups()
                     html_link = _normalize_nav_link_to_root(md_href_to_html(link))
-                    current_section["children"].append({"title": title, "link": html_link})
+                    current_section["children"].append({"title": title, "link": html_link, "children": []})
                     logger.debug(f"Added child to {current_section['title']}: {title}")
+
+            # Third level (    * [Title](link.md)), nested under the last sub-item
+            elif line.startswith("    * [") and current_section is not None and current_section["children"]:
+                match = re.match(r"    \* \[([^\]]+)\]\(([^)]+)\)", line)
+                if match:
+                    title, link = match.groups()
+                    html_link = _normalize_nav_link_to_root(md_href_to_html(link))
+                    current_section["children"][-1]["children"].append({"title": title, "link": html_link})
 
         # Post-process: Determine item types based on Nuxt UI docs pattern
         for item in nav_items:

@@ -273,6 +273,17 @@ def _render_page_actions_dropdown(
 </div>"""
 
 
+def _render_nav_child(child: dict[str, Any], current_path: str) -> str:
+    """Render a sidebar sub-item and its optional third-level children as an <li>."""
+    active = " active" if current_path == child["link"] else ""
+    html = f"<li class='nav-group-item{active}'><a href='{child['link']}' class='nav-group-link'>{child['title']}</a>"
+    if child.get("children"):
+        html += "<ul class='nav-group-links nav-subgroup-links'>"
+        html += "".join(_render_nav_child(grandchild, current_path) for grandchild in child["children"])
+        html += "</ul>"
+    return html + "</li>"
+
+
 def create_html_template(
     content: str,
     title: str = "Documentation",
@@ -398,11 +409,7 @@ def create_html_template(
                 sidebar_html += "<ul class='nav-group-links'>"
 
                 for child in section.get("children", []):
-                    child_active = current_path == child["link"]
-                    child_active_class = " active" if child_active else ""
-                    sidebar_html += f"<li class='nav-group-item{child_active_class}'>"
-                    sidebar_html += f"<a href='{child['link']}' class='nav-group-link'>{child['title']}</a>"
-                    sidebar_html += "</li>"
+                    sidebar_html += _render_nav_child(child, current_path)
 
                 sidebar_html += "</ul>"
                 sidebar_html += "</div>"
@@ -465,8 +472,7 @@ def create_html_template(
                     )
                     mobile_menu_html += "<ul class='nav-group-links'>"
                     for _child in _section.get("children", []):
-                        _cactive = " active" if current_path == _child["link"] else ""
-                        mobile_menu_html += f"<li class='nav-group-item{_cactive}'><a href='{_child['link']}' class='nav-group-link'>{_child['title']}</a></li>"
+                        mobile_menu_html += _render_nav_child(_child, current_path)
                     mobile_menu_html += "</ul></div>"
             mobile_menu_html += "</div>"
 
@@ -997,6 +1003,15 @@ def create_html_template(
             margin-bottom: 0.125rem;
         }}
 
+        .nav-subgroup-links {{
+            margin-top: 0.125rem;
+            margin-left: 0.5rem;
+        }}
+
+        .nav-subgroup-links .nav-group-link {{
+            font-size: 0.8125rem;
+        }}
+
         .nav-group-link {{
             display: block;
             padding: 0.25rem 0.5rem;
@@ -1014,13 +1029,13 @@ def create_html_template(
             color: var(--color-gray-800);
         }}
 
-        .nav-group-item.active .nav-group-link {{
+        .nav-group-item.active > .nav-group-link {{
             background-color: var(--color-primary-100);
             color: var(--color-primary-600);
             font-weight: 500;
         }}
 
-        .nav-group-item.active .nav-group-link::before {{
+        .nav-group-item.active > .nav-group-link::before {{
             content: '';
             position: absolute;
             left: -0.75rem;

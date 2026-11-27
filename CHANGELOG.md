@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.4.1 (2026-11-27)
+
+### Added
+
+- :card_index_dividers: **Third sidebar level** — `sidebar.md` items indented with four spaces now nest under the sub-item above them and render as a nested list in the sidebar and the mobile menu. Previously they were silently dropped. Only the active item is highlighted, not its parent group.
+
 ## v1.4.0 (2026-10-01)
 
 ### Fixed

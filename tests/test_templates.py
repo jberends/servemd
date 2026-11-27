@@ -717,3 +717,24 @@ def test_branding_footer_links_to_servemd_page():
 
     assert 'href="/about_servemd"' in result
     assert "Powered by servemd" in result
+
+
+def test_create_html_template_renders_third_level_nav():
+    """Third-level items render as a nested list; only the active item is highlighted."""
+    from docs_server.templates import create_html_template
+
+    navigation = [
+        {
+            "title": "Guide",
+            "link": "/guide.html",
+            "type": "group_with_children",
+            "children": [
+                {"title": "Maps", "link": "/maps.html", "children": [{"title": "Layers", "link": "/layers.html"}]}
+            ],
+        }
+    ]
+    result = create_html_template("<p>x</p>", current_path="/layers.html", navigation=navigation)
+
+    assert "<ul class='nav-group-links nav-subgroup-links'>" in result
+    assert "<li class='nav-group-item active'><a href='/layers.html'" in result
+    assert "<li class='nav-group-item'><a href='/maps.html'" in result

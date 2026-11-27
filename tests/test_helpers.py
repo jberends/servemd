@@ -409,3 +409,20 @@ def test_parse_sidebar_navigation_only_main_title(tmp_path, monkeypatch):
 
     result = parse_sidebar_navigation()
     assert result == []
+
+
+def test_parse_sidebar_navigation_third_level(tmp_path, monkeypatch):
+    """Four-space items nest under the preceding sub-item."""
+    from docs_server import config
+    from docs_server.helpers import parse_sidebar_navigation
+
+    (tmp_path / "sidebar.md").write_text(
+        "* [Guide](guide.md)\n  * [Maps](maps.md)\n    * [Layers](layers.md)\n    * [Search](search.md)\n  * [Other](other.md)\n"
+    )
+    monkeypatch.setattr(config.settings, "DOCS_ROOT", tmp_path)
+
+    result = parse_sidebar_navigation()
+
+    maps, other = result[0]["children"]
+    assert [c["link"] for c in maps["children"]] == ["/layers.html", "/search.html"]
+    assert other["children"] == []
